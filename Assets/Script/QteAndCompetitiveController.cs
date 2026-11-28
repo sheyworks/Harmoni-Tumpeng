@@ -7,8 +7,8 @@ using UnityEngine.InputSystem;
 #endif
 
 /// <summary>
-/// Handles Sudden QTE / Critical Beat prompts, Senggolan (P1: F, P2: K),
-/// and roadside food/saweran pickups (high score reward + heavier balance risk).
+/// Handles Sudden QTE / Critical Beat prompts (positioned on the target player's side),
+/// occasional Senggolan opportunities (P1: F, P2: K), and roadside food/saweran pickups.
 /// </summary>
 public sealed class QteAndCompetitiveController : MonoBehaviour
 {
@@ -25,7 +25,9 @@ public sealed class QteAndCompetitiveController : MonoBehaviour
     [SerializeField] private Text qteWarningText;
     [SerializeField] private Image qteTimerFill;
 
-    [Header("Competitive Badges")]
+    [Header("Competitive Badges (Occasional)")]
+    [SerializeField] private GameObject p1SenggolanBadge;
+    [SerializeField] private GameObject p2SenggolanBadge;
     [SerializeField] private Text p1SenggolanStatusText;
     [SerializeField] private Text p2SenggolanStatusText;
 
@@ -38,7 +40,9 @@ public sealed class QteAndCompetitiveController : MonoBehaviour
     [SerializeField] private float qteIntervalMax = 14f;
     [SerializeField] private float qteDuration = 2.6f;
     [SerializeField, Range(0f, 1f)] private float criticalBeatChance = 0.35f;
-    [SerializeField] private float senggolanCooldown = 3.5f;
+    [SerializeField] private float senggolanIntervalMin = 8f;
+    [SerializeField] private float senggolanIntervalMax = 13f;
+    [SerializeField] private float senggolanWindowDuration = 3.5f;
     [SerializeField] private int senggolanStealPoints = 75;
     [SerializeField] private int pickupCountAlongRoad = 8;
 
@@ -51,15 +55,20 @@ public sealed class QteAndCompetitiveController : MonoBehaviour
     private int qteTargetPlayer;
     private bool qteIsCritical;
     private float qteRemaining;
-    private float p1SenggolanTimer;
-    private float p2SenggolanTimer;
+
+    private float nextSenggolanTimer;
+    private bool senggolanActive;
+    private float senggolanRemaining;
 
     private void Awake()
     {
         if (qtePanel != null)
             qtePanel.SetActive(false);
 
+        SetSenggolanBadgesActive(false);
+
         nextQteTimer = Random.Range(qteIntervalMin, qteIntervalMax);
+        nextSenggolanTimer = Random.Range(senggolanIntervalMin, senggolanIntervalMax);
     }
 
     private void Start()
@@ -115,7 +124,10 @@ public sealed class QteAndCompetitiveController : MonoBehaviour
         qteRemaining = qteDuration;
 
         if (qtePanel != null)
+        {
+            PositionQtePanelForPlayer(qteTargetPlayer);
             qtePanel.SetActive(true);
+        }
 
         if (qtePromptText != null)
         {
@@ -133,6 +145,36 @@ public sealed class QteAndCompetitiveController : MonoBehaviour
 
         if (qteTimerFill != null)
             qteTimerFill.fillAmount = 1f;
+    }
+
+    private void PositionQtePanelForPlayer(int playerIndex)
+    {
+        RectTransform rect = qtePanel.GetComponent<RectTransform>();
+        if (rect != null)
+        {
+            if (playerIndex == 1)
+            {
+                rect.anchorMin = new Vector2(0f, 0.5f);
+                rect.anchorMax = new Vector2(0f, 0.5f);
+                rect.pivot = new Vector2(0f, 0.5f);
+                rect.anchoredPosition = new Vector2(24f, 10f);
+            }
+            else
+            {
+                rect.anchorMin = new Vector2(1f, 0.5f);
+                rect.anchorMax = new Vector2(1f, 0.5f);
+                rect.pivot = new Vector2(1f, 0.5f);
+                rect.anchoredPosition = new Vector2(-24f, 10f);
+            }
+        }
+
+        Image panelImage = qtePanel.GetComponent<Image>();
+        if (panelImage != null)
+        {
+            panelImage.color = playerIndex == 1
+                ? new Color(0.72f, 0.16f, 0.15f, 0.92f)
+                : new Color(0.13f, 0.36f, 0.72f, 0.92f);
+        }
     }
 
     private void ResolveQte(bool success)
@@ -169,25 +211,56 @@ public sealed class QteAndCompetitiveController : MonoBehaviour
 
     private void UpdateSenggolan()
     {
-        p1SenggolanTimer = Mathf.Max(0f, p1SenggolanTimer - Time.deltaTime);
-        p2SenggolanTimer = Mathf.Max(0f, p2SenggolanTimer - Time.deltaTime);
-
-        if (p1SenggolanTimer <= 0f && KeyFPressed())
+        if (!senggolanActive)
         {
-            p1SenggolanTimer = senggolanCooldown;
-            PerformSenggolan(1);
+            nextSenggolanTimer -= Time.deltaTime;
+            if (nextSenggolanTimer <= 0f)
+            {
+                senggolanActive = true;
+                senggolanRemaining = senggolanWindowDuration;
+                SetSenggolanBadgesActive(true);
+            }
+            return;
         }
 
-        if (p2SenggolanTimer <= 0f && KeyKPressed())
-        {
-            p2SenggolanTimer = senggolanCooldown;
-            PerformSenggolan(2);
-        }
+        senggolanRemaining -= Time.deltaTime;
 
         if (p1SenggolanStatusText != null)
-            p1SenggolanStatusText.text = p1SenggolanTimer > 0f ? $"SENGGOLAN ({p1SenggolanTimer:0.0}s)" : "SENGGOLAN";
+            p1SenggolanStatusText.text = $"[F] SENGGOLAN ({senggolanRemaining:0.0}s)";
         if (p2SenggolanStatusText != null)
-            p2SenggolanStatusText.text = p2SenggolanTimer > 0f ? $"SENGGOLAN ({p2SenggolanTimer:0.0}s)" : "SENGGOLAN";
+            p2SenggolanStatusText.text = $"[K] SENGGOLAN ({senggolanRemaining:0.0}s)";
+
+        if (KeyFPressed())
+        {
+            PerformSenggolan(1);
+            EndSenggolanWindow();
+            return;
+        }
+
+        if (KeyKPressed())
+        {
+            PerformSenggolan(2);
+            EndSenggolanWindow();
+            return;
+        }
+
+        if (senggolanRemaining <= 0f)
+            EndSenggolanWindow();
+    }
+
+    private void EndSenggolanWindow()
+    {
+        senggolanActive = false;
+        nextSenggolanTimer = Random.Range(senggolanIntervalMin, senggolanIntervalMax);
+        SetSenggolanBadgesActive(false);
+    }
+
+    private void SetSenggolanBadgesActive(bool active)
+    {
+        if (p1SenggolanBadge != null)
+            p1SenggolanBadge.SetActive(active);
+        if (p2SenggolanBadge != null)
+            p2SenggolanBadge.SetActive(active);
     }
 
     private void PerformSenggolan(int attackerIndex)
@@ -224,7 +297,7 @@ public sealed class QteAndCompetitiveController : MonoBehaviour
 
             SpriteRenderer sr = obj.AddComponent<SpriteRenderer>();
             sr.sprite = circle;
-            sr.color = (i % 2 == 0) ? new Color(1f, 0.84f, 0.2f, 1f) : new Color(0.45f, 0.92f, 0.45f, 1f);
+            sr.color = Color.clear;
             sr.sortingOrder = 4;
 
             pickups.Add(new RoadsidePickup

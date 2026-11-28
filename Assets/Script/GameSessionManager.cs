@@ -11,8 +11,8 @@ public sealed class GameSessionManager : MonoBehaviour
     public const int MaxFailureBars = 5;
 
     [Header("Session Rules")]
-    [SerializeField, Min(15f)] private float sessionDurationSeconds = 75f;
-    [SerializeField] private float finishLineY = 38f;
+    [SerializeField, Min(15f)] private float sessionDurationSeconds = 90f;
+    [SerializeField] private float finishLineY = 20f;
     [SerializeField] private string mainMenuSceneName = "MainMenu";
 
     [Header("HUD References")]
@@ -28,14 +28,17 @@ public sealed class GameSessionManager : MonoBehaviour
     [SerializeField] private GameObject timeoutBanner;
     [SerializeField] private AudioClip timeoutClip;
 
+    [Header("Music")]
+    [SerializeField] private AudioClip inGameMusicClip;
+
     [Header("Result Panel")]
     [SerializeField] private GameObject resultPanel;
     [SerializeField] private Image p1ResultStatusImage;
     [SerializeField] private Image p2ResultStatusImage;
     [SerializeField] private Sprite winHeaderSprite;
     [SerializeField] private Sprite loseHeaderSprite;
-    [SerializeField] private Text resultReasonText;
-    [SerializeField] private Text resultScoresText;
+    [SerializeField] private Text p1ResultScoreText;
+    [SerializeField] private Text p2ResultScoreText;
     [SerializeField] private Button replayButton;
     [SerializeField] private Button menuButton;
 
@@ -89,8 +92,11 @@ public sealed class GameSessionManager : MonoBehaviour
             }
         }
 
-        EnsureFinishLineVisual();
+        EnsureEndingPointTrigger();
         RefreshHud();
+
+        if (inGameMusicClip != null && AudioManager.Instance != null)
+            AudioManager.Instance.PlayMusic(inGameMusicClip);
     }
 
     private void OnDestroy()
@@ -110,12 +116,6 @@ public sealed class GameSessionManager : MonoBehaviour
             return;
 
         timeRemaining = Mathf.Max(0f, timeRemaining - Time.deltaTime);
-
-        if (tumpengGroup != null && tumpengGroup.position.y >= finishLineY)
-        {
-            TriggerWin();
-            return;
-        }
 
         if (timeRemaining <= 0f)
         {
@@ -265,11 +265,11 @@ public sealed class GameSessionManager : MonoBehaviour
             p2ResultStatusImage.preserveAspect = true;
         }
 
-        if (resultReasonText != null)
-            resultReasonText.text = reason;
+        if (p1ResultScoreText != null)
+            p1ResultScoreText.text = p1Score.ToString();
 
-        if (resultScoresText != null)
-            resultScoresText.text = $"P1 SKOR: {p1Score}   |   P2 SKOR: {p2Score}";
+        if (p2ResultScoreText != null)
+            p2ResultScoreText.text = p2Score.ToString();
     }
 
     private void RefreshHud()
@@ -302,39 +302,27 @@ public sealed class GameSessionManager : MonoBehaviour
         }
     }
 
-    private void EnsureFinishLineVisual()
+    private void EnsureEndingPointTrigger()
     {
-        if (GameObject.Find("AlunAlunFinishLine") != null)
+        GameObject endingObj = GameObject.Find("EndingPoint") ?? GameObject.Find("endin point");
+        if (endingObj == null)
             return;
 
-        Sprite square = RuntimeShapeSprite.CreateSolidSprite(8, 8);
-        GameObject finishRoot = new GameObject("AlunAlunFinishLine");
-        finishRoot.transform.position = new Vector3(1.9f, finishLineY, 0f);
+        finishLineY = endingObj.transform.position.y;
 
-        // Checkered-style gold/cream banner across the road
-        GameObject band = new GameObject("FinishBanner");
-        band.transform.SetParent(finishRoot.transform, false);
-        band.transform.localScale = new Vector3(16f, 1.1f, 1f);
-        SpriteRenderer bandRenderer = band.AddComponent<SpriteRenderer>();
-        bandRenderer.sprite = square;
-        bandRenderer.color = new Color(0.98f, 0.82f, 0.22f, 0.92f);
-        bandRenderer.sortingOrder = 2;
+        Collider2D col = endingObj.GetComponent<Collider2D>();
+        if (col == null)
+        {
+            BoxCollider2D box = endingObj.AddComponent<BoxCollider2D>();
+            box.isTrigger = true;
+        }
+        else
+        {
+            col.isTrigger = true;
+        }
 
-        // Left & right pillars
-        CreatePillar(finishRoot.transform, square, -7.8f, new Color(0.75f, 0.18f, 0.14f, 1f));
-        CreatePillar(finishRoot.transform, square, 7.8f, new Color(0.16f, 0.45f, 0.85f, 1f));
-    }
-
-    private static void CreatePillar(Transform parent, Sprite sprite, float xOffset, Color color)
-    {
-        GameObject pillar = new GameObject("FinishPillar");
-        pillar.transform.SetParent(parent, false);
-        pillar.transform.localPosition = new Vector3(xOffset, 0f, 0f);
-        pillar.transform.localScale = new Vector3(0.9f, 2.4f, 1f);
-        SpriteRenderer sr = pillar.AddComponent<SpriteRenderer>();
-        sr.sprite = sprite;
-        sr.color = color;
-        sr.sortingOrder = 3;
+        if (endingObj.GetComponent<EndingPointTrigger>() == null)
+            endingObj.AddComponent<EndingPointTrigger>();
     }
 
     public void RestartScene()

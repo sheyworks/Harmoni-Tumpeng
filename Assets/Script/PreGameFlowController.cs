@@ -7,14 +7,18 @@ using UnityEngine.InputSystem;
 #endif
 
 /// <summary>
-/// Manages the pre-game Tutorial panel and Ready-Set-Go countdown sequence
+/// Manages the 2-slide pre-game Tutorial panel and Ready-Set-Go countdown sequence
 /// before enabling carrier movement in <see cref="PlayersController"/>.
 /// </summary>
 public sealed class PreGameFlowController : MonoBehaviour
 {
     [Header("Tutorial UI")]
     [SerializeField] private GameObject tutorialPanel;
+    [SerializeField] private Text tutorialBodyText;
     [SerializeField] private Button startButton;
+    [SerializeField] private Text startButtonLabel;
+    [SerializeField] private Sprite nextButtonSprite;
+    [SerializeField] private Sprite startButtonSprite;
 
     [Header("Countdown UI")]
     [SerializeField] private GameObject countdownPanel;
@@ -33,9 +37,21 @@ public sealed class PreGameFlowController : MonoBehaviour
     [SerializeField, Min(0.2f)] private float goDuration = 0.65f;
     [SerializeField, Min(0.05f)] private float popDuration = 0.22f;
 
+    private const string SlideOneText =
+        "<b>KONTROL & ATURAN MAIN</b>\n\n" +
+        "P1: <b>W A S D</b> (Ritme & Jalan)  |  <b>Spasi</b> (QTE)  |  <b>F</b> (Senggolan)\n" +
+        "P2: <b>Panah</b> (Ritme & Jalan)  |  <b>E</b> (QTE)  |  <b>K</b> (Senggolan)\n\n" +
+        "Tekan <b>SELANJUTNYA</b> atau <b>Spasi</b>";
+
+    private const string SlideTwoText =
+        "Ikuti ketukan not ke target tengah & jaga keseimbangan!\n" +
+        "Hindari 5 Bar Kegagalan / Critical Beat hingga sampai Alun-Alun.\n\n" +
+        "Klik <b>START</b> atau tekan <b>Spasi</b> untuk mulai";
+
     private PlayersController playersController;
     private Coroutine flowRoutine;
     private bool tutorialActive;
+    private int tutorialSlideIndex;
 
     private void Awake()
     {
@@ -59,6 +75,7 @@ public sealed class PreGameFlowController : MonoBehaviour
         {
             tutorialPanel.SetActive(true);
             tutorialActive = true;
+            ShowTutorialSlide(0);
         }
         else
         {
@@ -79,18 +96,56 @@ public sealed class PreGameFlowController : MonoBehaviour
     }
 
     /// <summary>
-    /// Dismisses the tutorial panel and begins the Ready-Set-Go countdown.
+    /// Advances from Slide 1 to Slide 2, or dismisses Slide 2 and begins the countdown.
     /// </summary>
     public void OnStartTutorialClicked()
     {
         if (!tutorialActive)
             return;
 
+        if (tutorialSlideIndex == 0)
+        {
+            ShowTutorialSlide(1);
+            return;
+        }
+
         tutorialActive = false;
         if (tutorialPanel != null)
             tutorialPanel.SetActive(false);
 
         BeginCountdown();
+    }
+
+    private void ShowTutorialSlide(int index)
+    {
+        tutorialSlideIndex = index;
+        bool isFirstSlide = index == 0;
+
+        if (tutorialBodyText != null)
+            tutorialBodyText.text = isFirstSlide ? SlideOneText : SlideTwoText;
+
+        Image buttonImage = startButton != null ? startButton.GetComponent<Image>() : null;
+        Sprite activeSprite = isFirstSlide ? nextButtonSprite : startButtonSprite;
+        if (buttonImage != null)
+        {
+            if (activeSprite != null)
+            {
+                buttonImage.sprite = activeSprite;
+                buttonImage.color = Color.white;
+                buttonImage.preserveAspect = true;
+            }
+            else
+            {
+                buttonImage.sprite = null;
+                buttonImage.color = new Color(0.24f, 0.56f, 0.22f, 1f);
+            }
+        }
+
+        if (startButtonLabel != null)
+        {
+            startButtonLabel.gameObject.SetActive(activeSprite == null);
+            startButtonLabel.text = isFirstSlide ? "SELANJUTNYA" : "START";
+        }
     }
 
     private void BeginCountdown()

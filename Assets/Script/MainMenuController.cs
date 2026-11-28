@@ -19,6 +19,15 @@ public sealed class MainMenuController : MonoBehaviour
     [Header("Panels")]
     [SerializeField] private GameObject settingsPanel;
 
+    [Header("Audio")]
+    [SerializeField] private AudioClip mainMenuMusicClip;
+
+    private void Start()
+    {
+        if (mainMenuMusicClip != null && AudioManager.Instance != null)
+            AudioManager.Instance.PlayMusic(mainMenuMusicClip);
+    }
+
     private void Awake()
     {
         Wire("StartButton", StartGame);

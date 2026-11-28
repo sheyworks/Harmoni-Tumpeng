@@ -226,6 +226,15 @@ public sealed class PlayersController : MonoBehaviour
         body.angularDamping = 8f;
         body.constraints = RigidbodyConstraints2D.FreezeRotation;
         body.interpolation = RigidbodyInterpolation2D.Interpolate;
+
+        if (GetComponent<Collider2D>() == null)
+        {
+            BoxCollider2D triggerBox = gameObject.AddComponent<BoxCollider2D>();
+            triggerBox.size = new Vector2(4f, 14f);
+            triggerBox.offset = new Vector2(2.25f, 4.6f);
+            triggerBox.isTrigger = true;
+        }
+
         return body;
     }
 
@@ -335,7 +344,7 @@ public sealed class PlayersController : MonoBehaviour
 #if ENABLE_INPUT_SYSTEM
         return Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame;
 #else
-        return Input.GetKeyDown(KeyCode.R);
+        return;
 #endif
     }
 

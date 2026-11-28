@@ -87,6 +87,9 @@ public sealed class AudioManager : MonoBehaviour
         if (clip == null || musicSource == null)
             return;
 
+        if (musicSource.clip == clip && musicSource.isPlaying)
+            return;
+
         musicSource.clip = clip;
         musicSource.Play();
     }
