@@ -41,7 +41,6 @@ Arah gerakan kedua pemain digabung untuk menggerakkan tandu. Usahakan bergerak s
 Permainan dimenangkan ketika tandu mencapai garis finis. Jika permainan berakhir dengan kemenangan, status menang/kalah tiap pemain ditentukan dari skor masing-masing.
 
 ## Menjalankan proyek
-
 Proyek dibuat dengan **Unity 6 (6000.0.83f1)**. Untuk menjalankannya dari Unity Editor:
 
 1. Buka proyek melalui Unity Hub menggunakan versi Editor tersebut.
@@ -49,6 +48,10 @@ Proyek dibuat dengan **Unity 6 (6000.0.83f1)**. Untuk menjalankannya dari Unity 
 3. Tekan **Play**.
 
 Kedua scene permainan yang tercantum dalam Build Settings adalah `MainMenu` dan `SampleScene`.
+
+## Menjalankan proyek instant
+Mainkan game di situs itch.io berikut 
+https://sheyworks.itch.io/tumpeng-harmoni
 
 ## Teknologi dan aset
 
@@ -64,5 +67,3 @@ Kontribusi dan masukan dipersilakan. Untuk perubahan gameplay, jelaskan perubaha
 ## Lisensi
 
 Belum ada informasi lisensi proyek yang tercantum. Jangan menganggap aset atau kode proyek ini bebas digunakan kembali sebelum lisensinya ditetapkan.
-
-
